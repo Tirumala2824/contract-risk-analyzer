@@ -4,10 +4,12 @@
  */
 import { APIClient } from './modules/api.js';
 import { UploadView, StatusView, ResultsView, SummaryView, ThemeManager } from './modules/ui.js';
+import { initAccessibleTooltips } from './modules/a11y.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     const api = new APIClient();
     new ThemeManager();
+    initAccessibleTooltips();
     const path = window.location.pathname;
 
     console.log("Initializing App for path:", path);

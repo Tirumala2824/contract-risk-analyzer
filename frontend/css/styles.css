@@ -96,6 +96,10 @@
     --transition-base: 200ms ease;
     --transition-slow: 300ms ease;
 
+    /* Focus Ring Tokens (Light Mode) */
+    --focus-ring-outer: #1d4ed8;
+    --focus-ring-inner: #ffffff;
+
     /* Z-Index Scale */
     --z-dropdown: 1000;
     --z-sticky: 1020;
@@ -124,6 +128,10 @@
     --color-primary: #60A5FA;
     --color-primary-dark: #3B82F6;
     --color-primary-subtle: rgba(96, 165, 250, 0.12);
+
+    /* Focus Ring Tokens (Dark Mode) */
+    --focus-ring-outer: #93c5fd;
+    --focus-ring-inner: #0f172a;
 
     --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
     --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.4);
@@ -426,7 +434,6 @@ p {
 .form-select:focus {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 3px var(--color-primary-subtle);
-    outline: none;
 }
 
 .form-label {
@@ -536,9 +543,9 @@ p {
 .domain-tabs {
     display: flex;
     gap: var(--space-3);
-    margin-bottom: var(--space-6);
+    margin: -6px -6px var(--space-6);
     overflow-x: auto;
-    padding-bottom: var(--space-2);
+    padding: 6px 6px var(--space-2);
 }
 
 .domain-tab {
@@ -553,6 +560,9 @@ p {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    text-align: left;
+    font: inherit;
+    color: inherit;
 }
 
 .domain-tab:hover {
@@ -1061,10 +1071,11 @@ p {
    19. Focus States & Accessibility
    ========================================================================== */
 
-/* Enhanced Focus Ring */
+/* Enhanced Two-Color Focus Ring */
 :focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 2.5px solid var(--focus-ring-outer);
     outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-ring-inner);
 }
 
 /* Remove default outline for mouse users */
@@ -1072,16 +1083,44 @@ p {
     outline: none;
 }
 
-/* Button Focus */
-.btn:focus-visible {
-    box-shadow: 0 0 0 3px var(--color-primary-subtle);
+/* Button & Control Focus */
+.btn:focus-visible,
+.theme-toggle:focus-visible {
+    outline: 2.5px solid var(--focus-ring-outer);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-ring-inner);
+}
+
+/* Radio Button Group Focus */
+.btn-check:focus-visible + .btn {
+    outline: 2.5px solid var(--focus-ring-outer);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-ring-inner);
+    position: relative;
+    z-index: 3;
 }
 
 /* Input Focus */
 .form-control:focus-visible,
 .form-select:focus-visible {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px var(--color-primary-subtle);
+    border-color: var(--focus-ring-outer);
+    outline: 2.5px solid var(--focus-ring-outer);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-ring-inner);
+}
+
+.input-group .form-control:focus-visible,
+.input-group .form-select:focus-visible {
+    position: relative;
+    z-index: 5;
+}
+
+/* Domain Tab Focus */
+.domain-tab:focus-visible {
+    border-color: var(--focus-ring-outer);
+    outline: 2.5px solid var(--focus-ring-outer);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-ring-inner);
 }
 
 /* Skip Link */
@@ -1265,49 +1304,42 @@ p {
 }
 
 /* ==========================================================================
-   22. Tooltips
+   22. Tooltips (Accessible Bootstrap 5 Tooltips)
    ========================================================================== */
-[data-tooltip] {
-    position: relative;
-    cursor: help;
-}
-
-[data-tooltip]::before {
-    content: attr(data-tooltip);
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%) translateY(-4px);
-    padding: var(--space-2) var(--space-3);
-    background: var(--color-text-primary);
-    color: var(--color-text-inverse);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-medium);
-    white-space: nowrap;
-    border-radius: var(--radius-sm);
-    opacity: 0;
-    visibility: hidden;
-    transition: all var(--transition-fast);
+.tooltip.a11y-tooltip {
+    pointer-events: auto;
     z-index: var(--z-tooltip);
 }
 
-[data-tooltip]::after {
-    content: '';
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 5px solid transparent;
-    border-top-color: var(--color-text-primary);
-    opacity: 0;
-    visibility: hidden;
-    transition: all var(--transition-fast);
+.tooltip.a11y-tooltip .tooltip-inner {
+    background-color: #0F172A;
+    color: #FFFFFF;
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
 }
 
-[data-tooltip]:hover::before,
-[data-tooltip]:hover::after {
-    opacity: 1;
-    visibility: visible;
+.tooltip.a11y-tooltip.bs-tooltip-top .tooltip-arrow::before {
+    border-top-color: #0F172A;
+}
+
+.tooltip.a11y-tooltip.bs-tooltip-bottom .tooltip-arrow::before {
+    border-bottom-color: #0F172A;
+}
+
+[data-theme="dark"] .tooltip.a11y-tooltip .tooltip-inner {
+    background-color: #F8FAFC;
+    color: #0F172A;
+}
+
+[data-theme="dark"] .tooltip.a11y-tooltip.bs-tooltip-top .tooltip-arrow::before {
+    border-top-color: #F8FAFC;
+}
+
+[data-theme="dark"] .tooltip.a11y-tooltip.bs-tooltip-bottom .tooltip-arrow::before {
+    border-bottom-color: #F8FAFC;
 }
 
 /* ==========================================================================
