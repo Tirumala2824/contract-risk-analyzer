@@ -147,7 +147,7 @@ export class UploadView {
         });
 
         this.analyzeBtn?.addEventListener('click', () => this.upload());
-        this.clearBtn?.addEventListener('click', () => this.clearFile());
+        this.clearBtn?.addEventListener('click', () => this.clearFile(true));
 
         this.clearRefBtn?.addEventListener('click', () => {
             const refInput = document.getElementById('referenceInput');
@@ -199,21 +199,34 @@ export class UploadView {
             if (ext === 'pdf') iconClass = 'bi-file-earmark-pdf text-danger';
             else if (ext === 'docx') iconClass = 'bi-file-earmark-word text-primary';
             else if (ext === 'xlsx') iconClass = 'bi-file-earmark-excel text-success';
-            iconEl.innerHTML = `<i class="bi ${iconClass}"></i>`;
+            iconEl.innerHTML = `<i class="bi ${iconClass}" aria-hidden="true"></i>`;
         }
 
-        this.uploadArea.classList.add('d-none');
+        this.uploadArea.classList.add('upload-area--compact');
+        if (this.browseBtn) {
+            this.browseBtn.classList.remove('btn-primary', 'btn-lg');
+            this.browseBtn.classList.add('btn-outline-primary', 'btn-sm');
+            this.browseBtn.textContent = 'Replace File';
+        }
         this.filePreview.classList.remove('d-none');
         this.uploadActions.classList.remove('d-none');
     }
 
-    clearFile() {
+    clearFile(restoreFocus = false) {
         this.selectedFile = null;
         if (this.fileInput) this.fileInput.value = '';
-        this.uploadArea.classList.remove('d-none');
+        this.uploadArea.classList.remove('upload-area--compact');
+        if (this.browseBtn) {
+            this.browseBtn.classList.remove('btn-outline-primary', 'btn-sm');
+            this.browseBtn.classList.add('btn-primary', 'btn-lg');
+            this.browseBtn.innerHTML = '<i class="bi bi-folder2-open me-2" aria-hidden="true"></i>Browse Files';
+        }
         this.filePreview.classList.add('d-none');
         this.uploadActions.classList.add('d-none');
         this.uploadProgress.classList.add('d-none');
+        if (restoreFocus) {
+            this.browseBtn?.focus();
+        }
     }
 
     formatFileSize(bytes) {
@@ -251,6 +264,7 @@ export class UploadView {
 
     setLoading(isLoading) {
         if (this.analyzeBtn) this.analyzeBtn.disabled = isLoading;
+        if (this.browseBtn) this.browseBtn.disabled = isLoading;
         if (isLoading) {
             this.filePreview.classList.add('d-none');
             this.uploadActions.classList.add('d-none');
