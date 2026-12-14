@@ -2,6 +2,7 @@
  * UI Modules
  * Classes for handling different views.
  */
+import { transitionFocus } from './a11y.js';
 
 // Toast Notification System
 export class Toast {
@@ -205,6 +206,7 @@ export class UploadView {
         this.uploadArea.classList.add('d-none');
         this.filePreview.classList.remove('d-none');
         this.uploadActions.classList.remove('d-none');
+        transitionFocus(this.analyzeBtn);
     }
 
     clearFile() {
@@ -214,6 +216,7 @@ export class UploadView {
         this.filePreview.classList.add('d-none');
         this.uploadActions.classList.add('d-none');
         this.uploadProgress.classList.add('d-none');
+        transitionFocus(this.browseBtn);
     }
 
     formatFileSize(bytes) {
@@ -255,6 +258,7 @@ export class UploadView {
             this.filePreview.classList.add('d-none');
             this.uploadActions.classList.add('d-none');
             this.uploadProgress.classList.remove('d-none');
+            transitionFocus(this.uploadProgress);
         }
     }
 

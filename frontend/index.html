@@ -107,8 +107,8 @@
                             <h5>Drop your contract here</h5>
                             <p class="text-muted mb-3">or click to browse files</p>
                             <input type="file" id="fileInput" accept=".pdf,.docx,.xlsx" hidden>
-                            <button class="btn btn-primary btn-lg" id="browseBtn">
-                                <i class="bi bi-folder2-open me-2"></i>Browse Files
+                            <button type="button" class="btn btn-primary btn-lg" id="browseBtn">
+                                <i class="bi bi-folder2-open me-2" aria-hidden="true"></i>Browse Files
                             </button>
                             <p class="text-muted mt-3 mb-0" style="font-size: var(--font-size-sm);">
                                 Supported: PDF, DOCX, XLSX (Max 50MB)
@@ -119,20 +119,21 @@
                         <div class="file-preview d-none" id="filePreview">
                             <div class="d-flex align-items-center">
                                 <div class="file-icon" id="fileIcon">
-                                    <i class="bi bi-file-earmark"></i>
+                                    <i class="bi bi-file-earmark" aria-hidden="true"></i>
                                 </div>
                                 <div class="flex-grow-1 ms-3">
                                     <h6 class="mb-0" id="fileName">document.pdf</h6>
                                     <small class="text-muted" id="fileSize">2.5 MB</small>
                                 </div>
-                                <button class="btn btn-outline-danger btn-sm" id="clearBtn">
-                                    <i class="bi bi-x-lg"></i>
+                                <button type="button" class="btn btn-outline-danger btn-sm" id="clearBtn"
+                                    aria-label="Remove selected file">
+                                    <i class="bi bi-x-lg" aria-hidden="true"></i>
                                 </button>
                             </div>
                         </div>
 
                         <!-- Upload Progress -->
-                        <div class="d-none mt-4" id="uploadProgress">
+                        <div class="d-none mt-4" id="uploadProgress" tabindex="-1">
                             <div class="d-flex justify-content-between mb-2">
                                 <span class="fw-medium">Uploading & Analyzing...</span>
                                 <span id="progressPercent">0%</span>
@@ -147,8 +148,8 @@
 
                         <!-- Action Buttons -->
                         <div class="mt-4 d-none" id="uploadActions">
-                            <button class="btn btn-primary btn-lg w-100" id="analyzeBtn">
-                                <i class="bi bi-cpu me-2"></i>Start Analysis
+                            <button type="button" class="btn btn-primary btn-lg w-100" id="analyzeBtn">
+                                <i class="bi bi-cpu me-2" aria-hidden="true"></i>Start Analysis
                             </button>
                         </div>
                     </div>
