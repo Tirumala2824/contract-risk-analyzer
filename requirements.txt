@@ -3,6 +3,8 @@
 fastapi
 uvicorn
 python-multipart
+PyJWT
+cryptography
 
 # MongoDB
 motor

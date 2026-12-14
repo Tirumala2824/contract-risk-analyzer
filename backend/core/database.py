@@ -46,6 +46,7 @@ class DatabaseManager:
 
         # Documents collection indexes
         await self.db.documents.create_indexes([
+            IndexModel([("owner_id", ASCENDING), ("upload_time", DESCENDING)]),
             IndexModel([("upload_time", DESCENDING)]),
             IndexModel([("status", ASCENDING)]),
             IndexModel([("filename", ASCENDING)])
@@ -53,6 +54,7 @@ class DatabaseManager:
         
         # Analyses collection indexes
         await self.db.analyses.create_indexes([
+            IndexModel([("owner_id", ASCENDING), ("created_at", DESCENDING)]),
             IndexModel([("document_id", ASCENDING)]),
             IndexModel([("status", ASCENDING)]),
             IndexModel([("created_at", DESCENDING)])
@@ -60,6 +62,7 @@ class DatabaseManager:
         
         # Audit logs collection indexes
         await self.db.audit_logs.create_indexes([
+            IndexModel([("owner_id", ASCENDING), ("document_id", ASCENDING), ("timestamp", DESCENDING)]),
             IndexModel([("document_id", ASCENDING)]),
             IndexModel([("analysis_id", ASCENDING)]),
             IndexModel([("timestamp", DESCENDING)])

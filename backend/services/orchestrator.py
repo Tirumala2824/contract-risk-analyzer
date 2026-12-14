@@ -38,9 +38,11 @@ class OrchestrationService(IOrchestrationService):
         self, 
         document_id: str, 
         mode: AnalysisMode = AnalysisMode.PRE_SIGNED,
+        owner_id: str = "",
         reference_document_id: Optional[str] = None
     ) -> str:
         analysis_data = {
+            "owner_id": owner_id,
             "document_id": document_id,
             "mode": mode.value,
             "reference_document_id": reference_document_id,
@@ -54,6 +56,7 @@ class OrchestrationService(IOrchestrationService):
         analysis_id = await self.analysis_repository.add(analysis_data)
         
         await self.audit_repository.add({
+            "owner_id": owner_id,
             "document_id": document_id,
             "analysis_id": analysis_id,
             "action": AuditLogAction.ANALYSIS_STARTED.value,
@@ -125,6 +128,7 @@ class OrchestrationService(IOrchestrationService):
             await self.analysis_repository.update_results(analysis_id, update_data)
             
             await self.audit_repository.add({
+                "owner_id": analysis.get("owner_id"),
                 "document_id": document_id,
                 "analysis_id": analysis_id,
                 "action": AuditLogAction.ANALYSIS_COMPLETED.value,
@@ -178,8 +182,8 @@ class OrchestrationService(IOrchestrationService):
         # ... existing logic ...
         return f"Assessment: {overall_level.value} (Score: {overall_score})"
 
-    async def get_analysis_status(self, analysis_id: str) -> Optional[dict]:
-        analysis = await self.analysis_repository.get(analysis_id)
+    async def get_analysis_status(self, analysis_id: str, owner_id: str) -> Optional[dict]:
+        analysis = await self.analysis_repository.get(analysis_id, owner_id=owner_id)
         if not analysis: return None
         return {
             "id": str(analysis.get("_id") or analysis.get("id")),
@@ -188,10 +192,10 @@ class OrchestrationService(IOrchestrationService):
             "created_at": analysis["created_at"]
         }
 
-    async def get_analysis_results(self, analysis_id: str) -> Optional[dict]:
-        analysis = await self.analysis_repository.get(analysis_id)
+    async def get_analysis_results(self, analysis_id: str, owner_id: str) -> Optional[dict]:
+        analysis = await self.analysis_repository.get(analysis_id, owner_id=owner_id)
         if not analysis: return None
-        doc = await self.document_repository.get(analysis["document_id"])
+        doc = await self.document_repository.get(analysis["document_id"], owner_id=owner_id)
         
         return {
             "id": str(analysis.get("_id") or analysis.get("id")),
@@ -206,12 +210,12 @@ class OrchestrationService(IOrchestrationService):
             "executive_summary": analysis.get("executive_summary") or "Analysis in progress..."
         }
 
-    async def list_analyses(self, limit: int = 50, skip: int = 0) -> list:
+    async def list_analyses(self, owner_id: str, limit: int = 50, skip: int = 0) -> list:
         """List all analyses for history page."""
-        analyses = await self.analysis_repository.list(limit=limit, skip=skip)
+        analyses = await self.analysis_repository.list(limit=limit, skip=skip, owner_id=owner_id)
         results = []
         for analysis in analyses:
-            doc = await self.document_repository.get(analysis["document_id"])
+            doc = await self.document_repository.get(analysis["document_id"], owner_id=owner_id)
             results.append({
                 "id": str(analysis.get("_id") or analysis.get("id")),
                 "document_id": analysis["document_id"],

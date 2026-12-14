@@ -36,6 +36,7 @@ class DocumentService(IDocumentService):
         self, 
         file: UploadFile, 
         mode: AnalysisMode, 
+        owner_id: str,
         reference_file: Optional[UploadFile] = None,
         background_tasks: Optional[BackgroundTasks] = None
     ) -> UploadResponse:
@@ -54,6 +55,7 @@ class DocumentService(IDocumentService):
             # 3. Create Document Record
             ext = filename.rsplit(".", 1)[-1].lower()
             doc_data = {
+                "owner_id": owner_id,
                 "filename": unique_filename,
                 "original_name": filename,
                 "file_type": FileType(ext).value,
@@ -67,6 +69,7 @@ class DocumentService(IDocumentService):
             
             # 4. Log Audit
             await self.audit_repository.add({
+                "owner_id": owner_id,
                 "document_id": document_id,
                 "action": AuditLogAction.DOCUMENT_UPLOADED.value,
                 "timestamp": datetime.datetime.utcnow(),
@@ -86,6 +89,7 @@ class DocumentService(IDocumentService):
                     ref_unique, ref_path = await self.ingestion_service.save_file(ref_filename, ref_content)
                     
                     ref_data = {
+                        "owner_id": owner_id,
                         "filename": ref_unique,
                         "original_name": ref_filename,
                         "file_type": FileType(ref_filename.rsplit(".", 1)[-1].lower()).value,
@@ -97,7 +101,7 @@ class DocumentService(IDocumentService):
 
             # 6. Create Analysis
             analysis_id = await self.orchestration_service.create_analysis(
-                document_id, mode, reference_document_id
+                document_id, mode, owner_id, reference_document_id
             )
             
             # 7. Start Background Processing
@@ -106,7 +110,8 @@ class DocumentService(IDocumentService):
                     self._process_and_analyze, 
                     document_id, 
                     analysis_id, 
-                    reference_document_id
+                    reference_document_id,
+                    owner_id
                 )
             else:
                  # Fallback if no tasks provided: run immediately? Or log warning.
@@ -126,7 +131,13 @@ class DocumentService(IDocumentService):
             logger.error(f"Upload failed: {e}")
             raise HTTPException(status_code=500, detail=str(e))
 
-    async def _process_and_analyze(self, document_id: str, analysis_id: str, ref_id: Optional[str]):
+    async def _process_and_analyze(
+        self,
+        document_id: str,
+        analysis_id: str,
+        ref_id: Optional[str],
+        owner_id: Optional[str] = None,
+    ):
         """Background task logic."""
         try:
             # Extract Main
@@ -137,6 +148,7 @@ class DocumentService(IDocumentService):
 
             # Log
             await self.audit_repository.add({
+                "owner_id": owner_id,
                 "document_id": document_id,
                 "analysis_id": analysis_id,
                 "action": AuditLogAction.DOCUMENT_PROCESSED.value,
@@ -154,8 +166,8 @@ class DocumentService(IDocumentService):
         except Exception as e:
             logger.error(f"Background process failed: {e}")
 
-    async def get_document(self, document_id: str) -> DocumentResponse:
-        doc = await self.document_repository.get(document_id)
+    async def get_document(self, document_id: str, owner_id: str) -> DocumentResponse:
+        doc = await self.document_repository.get(document_id, owner_id=owner_id)
         if not doc:
             raise HTTPException(status_code=404, detail="Document not found")
             
@@ -169,8 +181,8 @@ class DocumentService(IDocumentService):
             metadata=doc.get("metadata")
         )
 
-    async def list_documents(self, limit: int = 20, skip: int = 0) -> dict:
-        docs = await self.document_repository.list(limit, skip)
+    async def list_documents(self, owner_id: str, limit: int = 20, skip: int = 0) -> dict:
+        docs = await self.document_repository.list(limit=limit, skip=skip, owner_id=owner_id)
         results = []
         for doc in docs:
             results.append({
