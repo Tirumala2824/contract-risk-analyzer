@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from abc import ABC, abstractmethod
 from typing import List, Dict, Optional
@@ -5,7 +6,7 @@ from datetime import datetime
 import json
 import re
 
-from llama_index.core import Document, VectorStoreIndex, Settings as LlamaSettings
+from llama_index.core import Document, VectorStoreIndex
 from llama_index.llms.azure_openai import AzureOpenAI
 from llama_index.embeddings.azure_openai import AzureOpenAIEmbedding
 from llama_index.llms.openai import OpenAI
@@ -27,7 +28,12 @@ class IRiskAgent(ABC):
     """Interface for risk/analysis agents."""
     
     @abstractmethod
-    async def analyze(self, text: str, chunks: List[Dict]) -> DomainRiskResult:
+    async def analyze(
+        self,
+        text: str,
+        chunks: List[Dict],
+        semaphore: Optional[asyncio.Semaphore] = None,
+    ) -> DomainRiskResult:
         pass
 
 class BaseRiskAgent(IRiskAgent):
@@ -39,9 +45,9 @@ class BaseRiskAgent(IRiskAgent):
         self._setup_llm()
     
     def _setup_llm(self):
-        """Initialize LlamaIndex with Azure OpenAI or OpenAI."""
+        """Initialize LlamaIndex LLM and embedding instances without mutating global settings."""
         if self.settings.azure_openai_api_key and self.settings.azure_openai_endpoint:
-             self.llm = AzureOpenAI(
+            self.llm = AzureOpenAI(
                 model=self.settings.azure_openai_model,
                 deployment_name=self.settings.azure_openai_model,
                 api_key=self.settings.azure_openai_api_key,
@@ -49,15 +55,13 @@ class BaseRiskAgent(IRiskAgent):
                 api_version=self.settings.azure_openai_api_version,
                 temperature=0.1
             )
-             self.embed_model = AzureOpenAIEmbedding(
+            self.embed_model = AzureOpenAIEmbedding(
                 model=self.settings.azure_embedding_model,
                 deployment_name=self.settings.azure_embedding_model,
                 api_key=self.settings.azure_openai_api_key,
                 azure_endpoint=self.settings.azure_openai_endpoint,
                 api_version=self.settings.azure_openai_api_version
             )
-             LlamaSettings.llm = self.llm
-             LlamaSettings.embed_model = self.embed_model
         elif self.settings.openai_api_key:
             self.llm = OpenAI(
                 model="gpt-4o-mini",
@@ -67,8 +71,6 @@ class BaseRiskAgent(IRiskAgent):
             self.embed_model = OpenAIEmbedding(
                 api_key=self.settings.openai_api_key
             )
-            LlamaSettings.llm = self.llm
-            LlamaSettings.embed_model = self.embed_model
         else:
             logger.warning("No OpenAI or Azure OpenAI API key configured")
             self.llm = None
@@ -85,12 +87,20 @@ class BaseRiskAgent(IRiskAgent):
         """Generate analysis prompt for a specific parameter."""
         pass
     
-    async def analyze(self, text: str, chunks: List[Dict]) -> DomainRiskResult:
+    async def analyze(
+        self,
+        text: str,
+        chunks: List[Dict],
+        semaphore: Optional[asyncio.Semaphore] = None,
+    ) -> DomainRiskResult:
         """Analyze document for this risk domain."""
         logger.info(f"Starting {self.domain.value} risk analysis...")
-        
-        findings = []
-        total_score = 0
+
+        sem = (
+            semaphore
+            if semaphore is not None
+            else asyncio.Semaphore(self.settings.max_concurrent_llm_calls)
+        )
         
         # Create index from document chunks
         documents = [Document(text=chunk["text"]) for chunk in chunks]
@@ -99,27 +109,32 @@ class BaseRiskAgent(IRiskAgent):
             documents = [Document(text=text)]
         
         try:
-            index = VectorStoreIndex.from_documents(
-                documents,
-                show_progress=False
+            async with sem:
+                index = await asyncio.to_thread(
+                    VectorStoreIndex.from_documents,
+                    documents,
+                    embed_model=self.embed_model,
+                    show_progress=False,
+                )
+            query_engine = index.as_query_engine(
+                similarity_top_k=3,
+                llm=self.llm,
             )
-            query_engine = index.as_query_engine(similarity_top_k=3)
         except Exception as e:
             logger.error(f"Failed to create index: {e}")
             query_engine = None
-        
-        for param_info in self.parameters:
+
+        async def _evaluate_parameter(param_info: Dict[str, str]) -> RiskFinding:
             try:
-                finding = await self._analyze_parameter(
-                    param_info, 
-                    text, 
-                    query_engine
+                return await self._analyze_parameter(
+                    param_info,
+                    text,
+                    query_engine,
+                    semaphore=sem,
                 )
-                findings.append(finding)
-                total_score += finding.score
             except Exception as e:
                 logger.error(f"Error analyzing {param_info['name']}: {e}")
-                findings.append(RiskFinding(
+                return RiskFinding(
                     parameter=param_info["name"],
                     detected=False,
                     finding=f"Analysis error: {str(e)}",
@@ -128,8 +143,12 @@ class BaseRiskAgent(IRiskAgent):
                     score=50,
                     explanation="Unable to analyze this parameter due to an error.",
                     recommendation="Manual review recommended."
-                ))
-                total_score += 50
+                )
+
+        findings = list(
+            await asyncio.gather(*(_evaluate_parameter(p) for p in self.parameters))
+        )
+        total_score = sum(finding.score for finding in findings)
         
         domain_score = total_score / len(self.parameters) if self.parameters else 0
         domain_level = get_risk_level(int(domain_score))
@@ -145,16 +164,26 @@ class BaseRiskAgent(IRiskAgent):
             analyzed_at=datetime.utcnow()
         )
     
-    async def _analyze_parameter(self, param_info: Dict[str, str], full_text: str, query_engine) -> RiskFinding:
+    async def _analyze_parameter(
+        self,
+        param_info: Dict[str, str],
+        full_text: str,
+        query_engine,
+        semaphore: Optional[asyncio.Semaphore] = None,
+    ) -> RiskFinding:
         param_name = param_info["name"]
         param_desc = param_info["description"]
         
         if query_engine:
             try:
                 context_query = f"Find sections related to: {param_desc}"
-                response = query_engine.query(context_query)
+                if semaphore is not None:
+                    async with semaphore:
+                        response = await query_engine.aquery(context_query)
+                else:
+                    response = await query_engine.aquery(context_query)
                 context = str(response)
-            except:
+            except Exception:
                 context = full_text[:3000]
         else:
             context = full_text[:3000]
@@ -163,7 +192,11 @@ class BaseRiskAgent(IRiskAgent):
         
         if self.llm:
             try:
-                response = self.llm.complete(prompt)
+                if semaphore is not None:
+                    async with semaphore:
+                        response = await self.llm.acomplete(prompt)
+                else:
+                    response = await self.llm.acomplete(prompt)
                 result = self._parse_llm_response(str(response), param_name)
             except Exception as e:
                 logger.error(f"LLM query failed: {e}")

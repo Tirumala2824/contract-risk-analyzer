@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     max_file_size_mb: int = Field(default=50)
     allowed_extensions: str = Field(default="pdf,docx,xlsx")
     upload_dir: str = Field(default="uploads")
+
+    # Concurrency settings
+    max_concurrent_llm_calls: int = Field(default=8, ge=1)
     
     @property
     def allowed_extensions_list(self) -> List[str]:

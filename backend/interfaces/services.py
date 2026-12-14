@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+import asyncio
 from typing import Tuple, List, Optional, Dict
 from fastapi import UploadFile, BackgroundTasks
 from ..models import AnalysisMode, FileType, UploadResponse, DocumentResponse, AnalysisStatus, DocumentStatus
@@ -52,7 +53,11 @@ class IOrchestrationService(ABC):
         pass
         
     @abstractmethod
-    async def run_analysis(self, analysis_id: str) -> bool:
+    async def run_analysis(
+        self,
+        analysis_id: str,
+        semaphore: Optional[asyncio.Semaphore] = None,
+    ) -> bool:
         pass
         
     @abstractmethod

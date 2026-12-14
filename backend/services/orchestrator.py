@@ -8,7 +8,7 @@ from ..models import (
     RiskDomain, RiskLevel, AnalysisStatus, DomainRiskResult,
     AuditLogAction, AnalysisMode
 )
-from ..core.config import RISK_DOMAIN_WEIGHTS, RISK_LEVELS
+from ..core.config import RISK_DOMAIN_WEIGHTS, RISK_LEVELS, get_settings
 from ..interfaces.services import IOrchestrationService
 from ..interfaces.analysis import IAnalysisRepository
 from ..interfaces.documents import IDocumentRepository
@@ -27,12 +27,20 @@ class OrchestrationService(IOrchestrationService):
         self,
         analysis_repository: IAnalysisRepository,
         document_repository: IDocumentRepository,
-        audit_repository: IAuditRepository
+        audit_repository: IAuditRepository,
+        max_concurrent_llm_calls: Optional[int] = None,
     ):
         self.analysis_repository = analysis_repository
         self.document_repository = document_repository
         self.audit_repository = audit_repository
         self.scoring_engine = ScoringEngine()
+        settings = get_settings()
+        self.max_concurrent_llm_calls = (
+            max_concurrent_llm_calls
+            if max_concurrent_llm_calls is not None
+            else settings.max_concurrent_llm_calls
+        )
+        self._llm_semaphore = asyncio.Semaphore(self.max_concurrent_llm_calls)
 
     async def create_analysis(
         self, 
@@ -63,7 +71,11 @@ class OrchestrationService(IOrchestrationService):
         
         return analysis_id
 
-    async def run_analysis(self, analysis_id: str) -> bool:
+    async def run_analysis(
+        self,
+        analysis_id: str,
+        semaphore: Optional[asyncio.Semaphore] = None,
+    ) -> bool:
         try:
             analysis = await self.analysis_repository.get(analysis_id)
             if not analysis:
@@ -83,14 +95,23 @@ class OrchestrationService(IOrchestrationService):
             text = doc["extracted_text"]
             chunks = doc.get("chunks", [])
             
+            llm_semaphore = semaphore if semaphore is not None else self._llm_semaphore
+
             # Run Agents
             agents = AgentFactory.get_all_agents()
-            tasks = [self._run_agent(agent, text, chunks, document_id, analysis_id) for agent in agents]
+            tasks = [
+                self._run_agent(agent, text, chunks, document_id, analysis_id, semaphore=llm_semaphore)
+                for agent in agents
+            ]
             
             # Reference Comparison
             ref_id = analysis.get("reference_document_id")
             if ref_id:
-                tasks.append(self._run_comparison(analysis_id, document_id, text, chunks, ref_id))
+                tasks.append(
+                    self._run_comparison(
+                        analysis_id, document_id, text, chunks, ref_id, semaphore=llm_semaphore
+                    )
+                )
             
             results = await asyncio.gather(*tasks, return_exceptions=True)
             
@@ -142,23 +163,45 @@ class OrchestrationService(IOrchestrationService):
             await self.analysis_repository.update_status(analysis_id, AnalysisStatus.FAILED, str(e))
             return False
 
-    async def _run_agent(self, agent, text, chunks, document_id, analysis_id):
+    async def _run_agent(
+        self,
+        agent,
+        text,
+        chunks,
+        document_id,
+        analysis_id,
+        semaphore: Optional[asyncio.Semaphore] = None,
+    ):
         # ... logic ...
         try:
-            result = await agent.analyze(text, chunks)
+            result = await agent.analyze(text, chunks, semaphore=semaphore)
             # Log completion...
             return result
         except Exception as e:
             logger.error(f"Agent {agent.domain.value} failed: {e}")
             return None
 
-    async def _run_comparison(self, analysis_id, document_id, target_text, target_chunks, ref_id):
+    async def _run_comparison(
+        self,
+        analysis_id,
+        document_id,
+        target_text,
+        target_chunks,
+        ref_id,
+        semaphore: Optional[asyncio.Semaphore] = None,
+    ):
         # ... logic ...
         ref_doc = await self.document_repository.get(ref_id)
         if not ref_doc: return None
         
         comparator = ReferenceComparatorAgent()
-        findings = await comparator.compare(target_text, ref_doc["extracted_text"], target_chunks, ref_doc.get("chunks", []))
+        findings = await comparator.compare(
+            target_text,
+            ref_doc["extracted_text"],
+            target_chunks,
+            ref_doc.get("chunks", []),
+            semaphore=semaphore,
+        )
         
         score = 50.0
         if findings:
