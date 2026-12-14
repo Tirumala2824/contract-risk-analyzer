@@ -2,6 +2,7 @@ from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Background
 from typing import Optional
 
 from ..models import UploadResponse, DocumentResponse, AnalysisMode
+from ..core.auth import AuthenticatedPrincipal, get_current_principal
 from ..core.container import container
 from ..interfaces.services import IDocumentService
 
@@ -16,43 +17,33 @@ async def upload_document(
     file: UploadFile = File(...),
     mode: AnalysisMode = Form(AnalysisMode.PRE_SIGNED),
     reference_file: Optional[UploadFile] = File(None),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
     service: IDocumentService = Depends(get_document_service)
 ):
     """Upload a document for risk analysis."""
-    # Pass background tasks to service (setter injection or method arg)
-    # Since existing interface doesn't have it in method, let's assume service handles it or we set it.
-    # Ideally, we pass it to the method, but I defined IDocumentService.upload_document without it in interface (my bad).
-    # I should update the interface or just set it on the implementation if it's stateful (scoped).
-    # Being a singleton in container, setting state is bad for concurrency.
-    # Better to pass it as argument. I will update DocumentService to accept background_tasks in upload_document.
-    
-    # Actually, let's check DocumentService implementation I wrote. 
-    # __init__ took background_tasks=None. 
-    # But for a singleton service, we shouldn't hold request-scoped background tasks in `self`.
-    # I should modify DocumentService to take background_tasks in the method.
-    
-    # HACK: For now, I will use a setter on the service if it was request scoped, but it's not.
-    # Correct way: Interface change. I will assume I can update the interface.
-
-    # Remove hacky setter injection
-    # if hasattr(service, "set_background_tasks"):
-    #      service.set_background_tasks(background_tasks)
-
-    return await service.upload_document(file, mode, reference_file, background_tasks)
+    return await service.upload_document(
+        file,
+        mode,
+        principal.owner_id,
+        reference_file,
+        background_tasks,
+    )
 
 @router.get("/documents/{document_id}", response_model=DocumentResponse)
 async def get_document(
     document_id: str,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
     service: IDocumentService = Depends(get_document_service)
 ):
     """Get document details by ID."""
-    return await service.get_document(document_id)
+    return await service.get_document(document_id, owner_id=principal.owner_id)
 
 @router.get("/documents")
 async def list_documents(
     limit: int = 20, 
     skip: int = 0,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
     service: IDocumentService = Depends(get_document_service)
 ):
-    """List all uploaded documents."""
-    return await service.list_documents(limit, skip)
+    """List all uploaded documents for the authenticated principal."""
+    return await service.list_documents(owner_id=principal.owner_id, limit=limit, skip=skip)

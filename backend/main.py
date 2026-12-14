@@ -3,11 +3,12 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
+from .core.auth import get_current_principal
 from .core.config import get_settings
 from .core.container import container
 from .routes import upload, analysis, audit # Updated import paths
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     """Application lifespan handler."""
     logger.info("Starting Contract Risk Analysis Platform...")
+    get_settings().validate_auth_config()
     
     # Initialize Container
     await container.init_resources()
@@ -45,16 +47,17 @@ app = FastAPI(
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_allowed_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
-# Include API routers
-app.include_router(upload.router)
-app.include_router(analysis.router)
-app.include_router(audit.router)
+# Include API routers (all /api/* routes require JWT bearer authentication by default)
+auth_dependencies = [Depends(get_current_principal)]
+app.include_router(upload.router, dependencies=auth_dependencies)
+app.include_router(analysis.router, dependencies=auth_dependencies)
+app.include_router(audit.router, dependencies=auth_dependencies)
 
 # Base Directory
 BASE_DIR = Path(__file__).resolve().parent.parent

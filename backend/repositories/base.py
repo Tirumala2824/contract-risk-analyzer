@@ -11,17 +11,21 @@ class BaseMongoRepository(IRepository[T], Generic[T]):
     def __init__(self, collection: AsyncIOMotorCollection):
         self.collection = collection
 
-    async def get(self, id: str) -> Optional[T]:
+    async def get(self, id: str, owner_id: Optional[str] = None) -> Optional[T]:
         try:
-            doc = await self.collection.find_one({"_id": ObjectId(id)})
-            return doc # Conversion to Model T should happen here or in service, usually mapping is good? 
-                       # For now returning dict to be compatible with existing logic, or Pydantic model if we strictly type.
-                       # Pydantic models are usually T.
+            query: Dict[str, Any] = {"_id": ObjectId(id)}
+            if owner_id is not None:
+                query["owner_id"] = owner_id
+            doc = await self.collection.find_one(query)
+            return doc
         except Exception:
             return None
 
-    async def list(self, limit: int = 100, skip: int = 0) -> List[T]:
-        cursor = self.collection.find().skip(skip).limit(limit)
+    async def list(self, limit: int = 100, skip: int = 0, owner_id: Optional[str] = None) -> List[T]:
+        query: Dict[str, Any] = {}
+        if owner_id is not None:
+            query["owner_id"] = owner_id
+        cursor = self.collection.find(query).skip(skip).limit(limit)
         results = []
         async for doc in cursor:
             # Map _id to id string if needed

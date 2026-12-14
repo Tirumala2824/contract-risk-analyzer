@@ -26,17 +26,18 @@ class IDocumentService(ABC):
         self, 
         file: UploadFile, 
         mode: AnalysisMode, 
+        owner_id: str,
         reference_file: Optional[UploadFile] = None,
         background_tasks: Optional[BackgroundTasks] = None
     ) -> UploadResponse:
         pass
         
     @abstractmethod
-    async def get_document(self, document_id: str) -> DocumentResponse:
+    async def get_document(self, document_id: str, owner_id: str) -> DocumentResponse:
         pass
         
     @abstractmethod
-    async def list_documents(self, limit: int = 20, skip: int = 0) -> dict:
+    async def list_documents(self, owner_id: str, limit: int = 20, skip: int = 0) -> dict:
         pass
 
 class IOrchestrationService(ABC):
@@ -47,6 +48,7 @@ class IOrchestrationService(ABC):
         self, 
         document_id: str, 
         mode: AnalysisMode, 
+        owner_id: str,
         reference_document_id: Optional[str] = None
     ) -> str:
         pass
@@ -56,15 +58,15 @@ class IOrchestrationService(ABC):
         pass
         
     @abstractmethod
-    async def get_analysis_status(self, analysis_id: str) -> Optional[dict]:
+    async def get_analysis_status(self, analysis_id: str, owner_id: str) -> Optional[dict]:
         pass
         
     @abstractmethod
-    async def get_analysis_results(self, analysis_id: str) -> Optional[dict]:
+    async def get_analysis_results(self, analysis_id: str, owner_id: str) -> Optional[dict]:
         pass
     
     @abstractmethod
-    async def list_analyses(self, limit: int = 50, skip: int = 0) -> list:
+    async def list_analyses(self, owner_id: str, limit: int = 50, skip: int = 0) -> list:
         """List all analyses for history."""
         pass
 

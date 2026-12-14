@@ -7,11 +7,11 @@ class IRepository(ABC, Generic[T]):
     """Base interface for all repositories."""
 
     @abstractmethod
-    async def get(self, id: str) -> Optional[T]:
+    async def get(self, id: str, owner_id: Optional[str] = None) -> Optional[T]:
         pass
 
     @abstractmethod
-    async def list(self, limit: int = 100, skip: int = 0) -> List[T]:
+    async def list(self, limit: int = 100, skip: int = 0, owner_id: Optional[str] = None) -> List[T]:
         pass
 
     @abstractmethod

@@ -151,6 +151,7 @@ class DocumentCreate(DocumentBase):
 class DocumentInDB(DocumentBase):
     """Document stored in database."""
     id: str = Field(..., alias="_id")
+    owner_id: Optional[str] = None
     upload_time: datetime
     status: DocumentStatus
     extracted_text: Optional[str] = None
@@ -187,6 +188,7 @@ class AnalysisCreate(BaseModel):
 class AnalysisInDB(BaseModel):
     """Analysis stored in database."""
     id: str = Field(..., alias="_id")
+    owner_id: Optional[str] = None
     document_id: str
     mode: AnalysisMode = Field(default=AnalysisMode.PRE_SIGNED)
     reference_document_id: Optional[str] = None
@@ -253,6 +255,7 @@ class AuditLogAction(str, Enum):
 class AuditLog(BaseModel):
     """Audit log entry."""
     id: str = Field(..., alias="_id")
+    owner_id: Optional[str] = None
     document_id: str
     analysis_id: Optional[str] = None
     action: AuditLogAction
@@ -266,6 +269,7 @@ class AuditLog(BaseModel):
 
 class AuditLogCreate(BaseModel):
     """Audit log creation request."""
+    owner_id: Optional[str] = None
     document_id: str
     analysis_id: Optional[str] = None
     action: AuditLogAction
