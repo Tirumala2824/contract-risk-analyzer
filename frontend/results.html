@@ -137,12 +137,12 @@
             </div>
 
             <!-- Domain Tabs -->
-            <div class="domain-tabs" id="domainTabs"></div>
+            <div class="nav domain-tabs" id="domainTabs" role="tablist" aria-label="Risk domains"></div>
 
             <!-- Findings View -->
-            <div class="findings-container" id="findingsView">
+            <div class="findings-container tab-content" id="findingsView">
                 <div class="text-center text-muted py-5">
-                    <i class="bi bi-arrow-up-circle fs-2 d-block mb-3"></i>
+                    <i class="bi bi-arrow-up-circle fs-2 d-block mb-3" aria-hidden="true"></i>
                     Select a risk domain above to view detailed findings
                 </div>
             </div>
@@ -196,12 +196,8 @@
             // Radar Chart
             renderRadarChart(data.risk_scores);
 
-            // Tabs
+            // Tabs and Tabpanels
             renderTabs(data.risk_scores);
-
-            // Default to first tab
-            const firstDomain = Object.keys(data.risk_scores)[0];
-            if (firstDomain) selectTab(firstDomain);
         };
 
         function renderRadarChart(scores) {
@@ -249,24 +245,106 @@
             });
         }
 
+        function syncTabIndices(activeTab) {
+            const tabs = document.querySelectorAll('#domainTabs [role="tab"]');
+            tabs.forEach(tab => {
+                const isActive = tab === activeTab;
+                tab.setAttribute('tabindex', isActive ? '0' : '-1');
+                tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            });
+        }
+
+        function activateTab(tab, focusTab = false) {
+            if (!tab) return;
+            if (window.bootstrap && window.bootstrap.Tab) {
+                window.bootstrap.Tab.getOrCreateInstance(tab).show();
+            } else {
+                const targetSelector = tab.getAttribute('data-bs-target');
+                document.querySelectorAll('#domainTabs [role="tab"]').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('#findingsView [role="tabpanel"]').forEach(p => p.classList.remove('show', 'active'));
+                tab.classList.add('active');
+                const panel = targetSelector ? document.querySelector(targetSelector) : null;
+                if (panel) panel.classList.add('show', 'active');
+            }
+            syncTabIndices(tab);
+            if (focusTab) tab.focus();
+        }
+
+        function bindTabKeyboardNavigation(container) {
+            if (container.dataset.kbBound === 'true') return;
+            container.dataset.kbBound = 'true';
+
+            container.addEventListener('shown.bs.tab', (event) => {
+                if (event.target) syncTabIndices(event.target);
+            });
+
+            container.addEventListener('keydown', (event) => {
+                const tabs = Array.from(container.querySelectorAll('[role="tab"]'));
+                if (!tabs.length) return;
+
+                const currentIndex = tabs.indexOf(document.activeElement);
+                if (currentIndex === -1) return;
+
+                let nextIndex = null;
+                switch (event.key) {
+                    case 'ArrowRight':
+                    case 'ArrowDown':
+                        nextIndex = (currentIndex + 1) % tabs.length;
+                        break;
+                    case 'ArrowLeft':
+                    case 'ArrowUp':
+                        nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+                        break;
+                    case 'Home':
+                        nextIndex = 0;
+                        break;
+                    case 'End':
+                        nextIndex = tabs.length - 1;
+                        break;
+                    case 'Enter':
+                    case ' ':
+                        event.preventDefault();
+                        activateTab(tabs[currentIndex], false);
+                        return;
+                    default:
+                        return;
+                }
+
+                event.preventDefault();
+                activateTab(tabs[nextIndex], true);
+            });
+        }
+
         function renderTabs(scores) {
             const container = document.getElementById('domainTabs');
+            const findingsContainer = document.getElementById('findingsView');
             container.innerHTML = '';
+            findingsContainer.innerHTML = '';
 
-            Object.entries(scores).forEach(([domain, result]) => {
+            const entries = Object.entries(scores || {});
+            entries.forEach(([domain, result], index) => {
                 const icon = domainIcons[domain] || 'bi-circle';
                 const name = domainNames[domain] || domain;
                 const score = Math.round(result.domain_score);
                 const level = result.domain_level;
+                const isFirst = index === 0;
+                const tabId = `tab-${domain}`;
+                const panelId = `panel-${domain}`;
 
-                const tab = document.createElement('div');
-                tab.className = 'domain-tab';
-                tab.onclick = () => selectTab(domain);
-                tab.id = `tab-${domain}`;
+                const tab = document.createElement('button');
+                tab.type = 'button';
+                tab.className = isFirst ? 'domain-tab active' : 'domain-tab';
+                tab.id = tabId;
+                tab.setAttribute('data-bs-toggle', 'tab');
+                tab.setAttribute('data-bs-target', `#${panelId}`);
+                tab.setAttribute('role', 'tab');
+                tab.setAttribute('aria-controls', panelId);
+                tab.setAttribute('aria-selected', isFirst ? 'true' : 'false');
+                tab.setAttribute('tabindex', isFirst ? '0' : '-1');
 
                 tab.innerHTML = `
                     <div class="d-flex align-items-center">
-                        <i class="bi ${icon} tab-icon"></i>
+                        <i class="bi ${icon} tab-icon" aria-hidden="true"></i>
                         <div>
                             <div class="small text-muted">${name}</div>
                             <div class="fw-semibold">${level.toUpperCase()}</div>
@@ -275,7 +353,18 @@
                     <div class="tab-score risk-${level}">${score}</div>
                 `;
                 container.appendChild(tab);
+
+                const panel = document.createElement('div');
+                panel.className = isFirst ? 'tab-pane fade show active' : 'tab-pane fade';
+                panel.id = panelId;
+                panel.setAttribute('role', 'tabpanel');
+                panel.setAttribute('aria-labelledby', tabId);
+                panel.setAttribute('tabindex', '0');
+                panel.innerHTML = buildFindingsMarkup(domain, result);
+                findingsContainer.appendChild(panel);
             });
+
+            bindTabKeyboardNavigation(container);
         }
 
         function getJudgeBar(score) {
@@ -291,15 +380,13 @@
         }
 
         function selectTab(domain) {
-            document.querySelectorAll('.domain-tab').forEach(t => t.classList.remove('active'));
             const activeTab = document.getElementById(`tab-${domain}`);
-            if (activeTab) activeTab.classList.add('active');
+            if (activeTab) activateTab(activeTab, false);
+        }
 
-            const result = currentAnalysisData.risk_scores[domain];
+        function buildFindingsMarkup(domain, result) {
             const name = domainNames[domain] || domain;
-            const container = document.getElementById('findingsView');
-
-            if (!result) return;
+            if (!result) return '';
 
             // Judge Breakdown (Safely handle if missing)
             const judges = result.judge_scores || { rule_score: 0, template_score: 0, bayes_score: 0, llm_score: 0 };
@@ -309,13 +396,13 @@
             if (confidence > 40) confClass = 'text-warning';
             if (confidence > 70) confClass = 'text-success';
 
-            container.innerHTML = `
+            return `
                 <div class="d-flex justify-content-between align-items-start mb-4">
                     <div>
                         <h4 class="mb-1">${name} Findings</h4>
                          <div class="d-flex gap-3 small text-muted">
-                            <div><i class="bi bi-shield me-1"></i>Confidence: <strong class="${confClass}">${confidence}%</strong></div>
-                            <div><i class="bi bi-activity me-1"></i>Action: <strong>${(result.risk_action || 'Review').toUpperCase().replace('_', ' ')}</strong></div>
+                            <div><i class="bi bi-shield me-1" aria-hidden="true"></i>Confidence: <strong class="${confClass}">${confidence}%</strong></div>
+                            <div><i class="bi bi-activity me-1" aria-hidden="true"></i>Action: <strong>${(result.risk_action || 'Review').toUpperCase().replace('_', ' ')}</strong></div>
                          </div>
                     </div>
                     <span class="badge-risk ${result.domain_level}" style="font-size: 1rem; padding: 0.5rem 1rem;">${result.domain_level.toUpperCase()} Risk</span>
@@ -379,8 +466,8 @@
                                     <div class="mb-2">${f.finding}</div>
                                     ${f.evidence ? `<div class="evidence-box">"${f.evidence}"</div>` : ''}
                                     <div class="explanation-box mt-2">
-                                        <i class="bi bi-info-circle me-2"></i>${f.explanation}
-                                        ${f.recommendation ? `<div class="mt-2 pt-2 border-top text-success small"><i class="bi bi-check-circle me-1"></i>${f.recommendation}</div>` : ''}
+                                        <i class="bi bi-info-circle me-2" aria-hidden="true"></i>${f.explanation}
+                                        ${f.recommendation ? `<div class="mt-2 pt-2 border-top text-success small"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>${f.recommendation}</div>` : ''}
                                     </div>
                                 </td>
                                 <td>

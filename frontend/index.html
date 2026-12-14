@@ -89,44 +89,51 @@
 
                         <!-- Step 2: Reference Document -->
                         <div class="mb-4">
-                            <label class="form-label">2. Reference Contract (Optional)</label>
+                            <label class="form-label" for="referenceInput">2. Reference Contract (Optional)</label>
                             <div class="input-group">
-                                <span class="input-group-text"><i class="bi bi-journal-check"></i></span>
+                                <span class="input-group-text"><i class="bi bi-journal-check" aria-hidden="true"></i></span>
                                 <input type="file" class="form-control" id="referenceInput" accept=".pdf,.docx,.xlsx">
                                 <button class="btn btn-outline-secondary" type="button" id="clearRefBtn">Clear</button>
                             </div>
                             <div class="form-text">Upload a template or standard contract for comparison.</div>
                         </div>
 
-                        <!-- Step 3: Upload Area -->
+                        <!-- Step 3: Upload Area (Persistent Two-Zone Layout) -->
                         <label class="form-label">3. Upload Contract to Analyze</label>
                         <div class="upload-area" id="uploadArea">
-                            <div class="upload-icon">
-                                <i class="bi bi-cloud-arrow-up"></i>
+                            <div class="upload-area-default">
+                                <div class="upload-icon">
+                                    <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+                                </div>
+                                <h5>Drop your contract here</h5>
+                                <p class="text-muted mb-3">or click to browse files</p>
                             </div>
-                            <h5>Drop your contract here</h5>
-                            <p class="text-muted mb-3">or click to browse files</p>
+                            <div class="upload-area-compact-status" aria-live="polite">
+                                <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+                                <span>Contract attached — drop another file or</span>
+                            </div>
                             <input type="file" id="fileInput" accept=".pdf,.docx,.xlsx" hidden>
-                            <button class="btn btn-primary btn-lg" id="browseBtn">
-                                <i class="bi bi-folder2-open me-2"></i>Browse Files
+                            <button type="button" class="btn btn-primary btn-lg" id="browseBtn">
+                                <i class="bi bi-folder2-open me-2" aria-hidden="true"></i>Browse Files
                             </button>
-                            <p class="text-muted mt-3 mb-0" style="font-size: var(--font-size-sm);">
+                            <p class="text-muted mt-3 mb-0 upload-area-default" style="font-size: var(--font-size-sm);">
                                 Supported: PDF, DOCX, XLSX (Max 50MB)
                             </p>
                         </div>
 
                         <!-- File Preview -->
                         <div class="file-preview d-none" id="filePreview">
-                            <div class="d-flex align-items-center">
+                            <div class="d-flex align-items-center gap-3">
                                 <div class="file-icon" id="fileIcon">
-                                    <i class="bi bi-file-earmark"></i>
+                                    <i class="bi bi-file-earmark" aria-hidden="true"></i>
                                 </div>
-                                <div class="flex-grow-1 ms-3">
+                                <div class="flex-grow-1 file-preview-details">
                                     <h6 class="mb-0" id="fileName">document.pdf</h6>
                                     <small class="text-muted" id="fileSize">2.5 MB</small>
                                 </div>
-                                <button class="btn btn-outline-danger btn-sm" id="clearBtn">
-                                    <i class="bi bi-x-lg"></i>
+                                <button type="button" class="btn btn-outline-danger btn-sm flex-shrink-0" id="clearBtn">
+                                    <i class="bi bi-trash" aria-hidden="true"></i>
+                                    <span>Remove</span>
                                 </button>
                             </div>
                         </div>
@@ -147,8 +154,8 @@
 
                         <!-- Action Buttons -->
                         <div class="mt-4 d-none" id="uploadActions">
-                            <button class="btn btn-primary btn-lg w-100" id="analyzeBtn">
-                                <i class="bi bi-cpu me-2"></i>Start Analysis
+                            <button type="button" class="btn btn-primary btn-lg w-100" id="analyzeBtn">
+                                <i class="bi bi-cpu me-2" aria-hidden="true"></i>Start Analysis
                             </button>
                         </div>
                     </div>

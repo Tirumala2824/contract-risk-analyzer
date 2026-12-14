@@ -103,6 +103,12 @@
     --z-modal-backdrop: 1040;
     --z-modal: 1050;
     --z-tooltip: 1070;
+
+    /* Focus Ring Design Tokens */
+    --focus-ring-color: #0070BC;
+    --focus-ring-width: 2px;
+    --focus-ring-offset: 2px;
+    --focus-ring-offset-color: #FFFFFF;
 }
 
 /* Dark Mode */
@@ -129,6 +135,9 @@
     --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.4);
     --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.5);
     --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3);
+
+    --focus-ring-color: #60A5FA;
+    --focus-ring-offset-color: #0F172A;
 }
 
 /* ==========================================================================
@@ -346,6 +355,50 @@ p {
     background: var(--color-primary-subtle);
 }
 
+.upload-area-compact-status {
+    display: none;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.upload-area-compact-status i {
+    color: var(--color-primary);
+    font-size: 1.25rem;
+    flex-shrink: 0;
+}
+
+.upload-area-compact-status span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.upload-area--compact {
+    padding: var(--space-3) var(--space-4);
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    background: var(--color-bg-secondary);
+}
+
+.upload-area--compact .upload-area-default {
+    display: none;
+}
+
+.upload-area--compact .upload-area-compact-status {
+    display: flex;
+}
+
+.upload-area--compact #browseBtn {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
 .upload-icon {
     width: 80px;
     height: 80px;
@@ -403,9 +456,74 @@ p {
     color: var(--color-text-inverse);
 }
 
+.btn-outline-danger {
+    background: transparent;
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+}
+
+.btn-outline-danger:hover {
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+    color: var(--color-text-inverse);
+}
+
+.btn-outline-success {
+    background: transparent;
+    border-color: var(--color-success);
+    color: var(--color-success);
+}
+
+.btn-outline-success:hover {
+    background: var(--color-success);
+    border-color: var(--color-success);
+    color: var(--color-text-inverse);
+}
+
+.btn-outline-warning {
+    background: transparent;
+    border-color: #B45309;
+    color: #92400E;
+}
+
+.btn-outline-warning:hover {
+    background: #B45309;
+    border-color: #B45309;
+    color: var(--color-text-inverse);
+}
+
+[data-theme="dark"] .btn-outline-warning {
+    border-color: var(--color-warning);
+    color: var(--color-warning);
+}
+
+[data-theme="dark"] .btn-outline-warning:hover {
+    background: var(--color-warning);
+    border-color: var(--color-warning);
+    color: #0F172A;
+}
+
+.btn-outline-secondary {
+    background: transparent;
+    border-color: var(--color-border);
+    color: var(--color-text-secondary);
+}
+
+.btn-outline-secondary:hover {
+    background: var(--color-bg-tertiary);
+    border-color: var(--color-text-tertiary);
+    color: var(--color-text-primary);
+}
+
 .btn-lg {
     padding: var(--space-4) var(--space-8);
     font-size: var(--font-size-base);
+}
+
+.btn-sm {
+    padding: 0.375rem 0.75rem;
+    font-size: var(--font-size-xs);
+    gap: var(--space-1);
 }
 
 /* ==========================================================================
@@ -426,7 +544,6 @@ p {
 .form-select:focus {
     border-color: var(--color-primary);
     box-shadow: 0 0 0 3px var(--color-primary-subtle);
-    outline: none;
 }
 
 .form-label {
@@ -535,10 +652,11 @@ p {
 
 .domain-tabs {
     display: flex;
+    flex-wrap: nowrap;
     gap: var(--space-3);
     margin-bottom: var(--space-6);
     overflow-x: auto;
-    padding-bottom: var(--space-2);
+    padding: var(--space-1) var(--space-1) var(--space-2);
 }
 
 .domain-tab {
@@ -553,6 +671,9 @@ p {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    text-align: left;
+    font: inherit;
+    color: var(--color-text-primary);
 }
 
 .domain-tab:hover {
@@ -707,23 +828,47 @@ p {
 
 /* File Preview */
 .file-preview {
-    background: var(--color-bg-tertiary);
-    border-left: 4px solid var(--color-primary);
-    border-radius: var(--radius-md);
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
     padding: var(--space-4);
-    margin-top: var(--space-4);
+    margin-top: var(--space-3);
+    box-shadow: var(--shadow-xs);
+}
+
+.file-preview-details {
+    min-width: 0;
+}
+
+.file-preview-details h6 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .file-icon {
-    width: 48px;
-    height: 48px;
-    background: var(--color-bg-primary);
+    width: 44px;
+    height: 44px;
+    background: var(--color-bg-tertiary);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.5rem;
+    font-size: 1.35rem;
+    flex-shrink: 0;
+}
+
+/* History Table Action Buttons */
+.history-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.history-actions .btn {
+    white-space: nowrap;
 }
 
 /* ==========================================================================
@@ -1061,10 +1206,11 @@ p {
    19. Focus States & Accessibility
    ========================================================================== */
 
-/* Enhanced Focus Ring */
+/* Enhanced Two-Color Focus Ring */
 :focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+    box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-offset-color);
 }
 
 /* Remove default outline for mouse users */
@@ -1072,16 +1218,32 @@ p {
     outline: none;
 }
 
-/* Button Focus */
-.btn:focus-visible {
-    box-shadow: 0 0 0 3px var(--color-primary-subtle);
+/* Unified Focus Ring for Buttons, Links, Form Controls, and Tabs */
+.btn:focus-visible,
+.btn-check:focus-visible + .btn,
+.nav-link:focus-visible,
+.navbar-brand:focus-visible,
+.theme-toggle:focus-visible,
+.domain-tab:focus-visible,
+a:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+    box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-offset-color);
 }
 
-/* Input Focus */
 .form-control:focus-visible,
 .form-select:focus-visible {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px var(--color-primary-subtle);
+    border-color: var(--focus-ring-color);
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+    box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-offset-color);
+}
+
+.input-group > .form-control:focus-visible,
+.input-group > .form-select:focus-visible,
+.input-group > .btn:focus-visible {
+    position: relative;
+    z-index: 5;
 }
 
 /* Skip Link */
@@ -1265,53 +1427,7 @@ p {
 }
 
 /* ==========================================================================
-   22. Tooltips
-   ========================================================================== */
-[data-tooltip] {
-    position: relative;
-    cursor: help;
-}
-
-[data-tooltip]::before {
-    content: attr(data-tooltip);
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%) translateY(-4px);
-    padding: var(--space-2) var(--space-3);
-    background: var(--color-text-primary);
-    color: var(--color-text-inverse);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-medium);
-    white-space: nowrap;
-    border-radius: var(--radius-sm);
-    opacity: 0;
-    visibility: hidden;
-    transition: all var(--transition-fast);
-    z-index: var(--z-tooltip);
-}
-
-[data-tooltip]::after {
-    content: '';
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 5px solid transparent;
-    border-top-color: var(--color-text-primary);
-    opacity: 0;
-    visibility: hidden;
-    transition: all var(--transition-fast);
-}
-
-[data-tooltip]:hover::before,
-[data-tooltip]:hover::after {
-    opacity: 1;
-    visibility: visible;
-}
-
-/* ==========================================================================
-   23. Success States
+   22. Success States
    ========================================================================== */
 .success-checkmark {
     width: 80px;
