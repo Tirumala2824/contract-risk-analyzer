@@ -1,0 +1,157 @@
+name: AI & GenAI Job Tracker
+
+on:
+  schedule:
+    # Run every 6 hours (4 times per day); pipeline queries a 24h recency window
+    # to absorb 10-30 minute GitHub Actions cron queuing delays.
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run without writing to live Google Sheets or Google Drive"
+        required: false
+        default: false
+        type: boolean
+      recency_hours:
+        description: "Posting recency window in hours (default 24)"
+        required: false
+        default: "24"
+        type: string
+      create_issue:
+        description: "Create a GitHub Issue with the ranked review digest when new roles are found"
+        required: false
+        default: false
+        type: boolean
+      config_path:
+        description: "Path to search criteria JSON configuration"
+        required: false
+        default: "job_tracker/config.json"
+        type: string
+  pull_request:
+    paths:
+      - "job_tracker/**"
+      - "tests/job_tracker/**"
+      - ".github/workflows/job-tracker.yml"
+
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+
+# Prevent overlapping scheduled/manual runs from corrupting Google Sheet updates.
+concurrency:
+  group: job-tracker-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Validate job tracker pipeline and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        run: python -m pip install --upgrade pip && pip install pytest PyYAML
+
+      - name: Byte-compile job_tracker package
+        run: python -m compileall -q job_tracker
+
+      - name: Run job_tracker unit tests
+        run: python -m pytest -v tests/job_tracker
+
+  track:
+    name: Discover, deduplicate, score, and log AI/GenAI roles
+    needs: test
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install job tracker runtime dependencies
+        run: python -m pip install --upgrade pip && pip install -r job_tracker/requirements.txt
+
+      - name: Repository 60-day inactivity heartbeat check
+        run: |
+          python -m job_tracker.cli --check-inactivity | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Authenticate to Google Cloud via OIDC Workload Identity Federation (optional)
+        if: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' && vars.GCP_SERVICE_ACCOUNT != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Run AI/GenAI job tracking pipeline
+        env:
+          JOB_TRACKER_CONFIG_PATH: ${{ inputs.config_path || vars.JOB_TRACKER_CONFIG_PATH || 'job_tracker/config.example.json' }}
+          JOB_TRACKER_DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          JOB_TRACKER_RECENCY_HOURS: ${{ inputs.recency_hours || vars.JOB_TRACKER_RECENCY_HOURS || '24' }}
+          JOB_TRACKER_TARGET_LOCATIONS: ${{ vars.JOB_TRACKER_TARGET_LOCATIONS }}
+          JOB_TRACKER_SENIORITY_LEVELS: ${{ vars.JOB_TRACKER_SENIORITY_LEVELS }}
+          JOB_TRACKER_TARGET_ROLES: ${{ vars.JOB_TRACKER_TARGET_ROLES }}
+          JOB_TRACKER_FEB10_LWD_YEAR: ${{ vars.JOB_TRACKER_FEB10_LWD_YEAR }}
+          JOB_TRACKER_SHEET_NAME: ${{ vars.JOB_TRACKER_SHEET_NAME || 'AI_GenAI_Job_Tracker_2026_Updated' }}
+          JOB_TRACKER_WORKSHEET_NAME: ${{ vars.JOB_TRACKER_WORKSHEET_NAME }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_SHEETS_SPREADSHEET_ID: ${{ secrets.GOOGLE_SHEETS_SPREADSHEET_ID }}
+          GOOGLE_DRIVE_ARCHIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_ARCHIVE_FOLDER_ID }}
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: |
+          ARGS=(--config "$JOB_TRACKER_CONFIG_PATH" --output-dir artifacts/job_tracker)
+          if [ "$JOB_TRACKER_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          python -m job_tracker.cli "${ARGS[@]}"
+
+      - name: Upload ranked review digest and archives
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-tracker-digest-${{ github.run_id }}
+          path: artifacts/job_tracker/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Create approval-gated GitHub Issue digest (optional)
+        if: ${{ (inputs.create_issue == true || vars.JOB_TRACKER_CREATE_ISSUE == 'true') && hashFiles('artifacts/job_tracker/job_tracker_digest.md') != '' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const summary = JSON.parse(fs.readFileSync('artifacts/job_tracker/job_tracker_summary.json', 'utf8'));
+            if (!summary.results || summary.results.length === 0) {
+              core.info('No new postings discovered; skipping review issue creation.');
+              return;
+            }
+            const body = fs.readFileSync('artifacts/job_tracker/job_tracker_digest.md', 'utf8');
+            const title = `[Job Tracker] ${summary.qualified_logged} new AI/GenAI match(es) — ${summary.run_timestamp_utc}`;
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body,
+              labels: ['job-tracker', 'approval-required']
+            });

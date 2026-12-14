@@ -1,0 +1,59 @@
+{
+  "target_locations": [
+    "Bengaluru",
+    "Hyderabad",
+    "Pune",
+    "Remote"
+  ],
+  "seniority_levels": [
+    "Mid",
+    "Senior"
+  ],
+  "last_working_day_feb10_year": null,
+  "target_roles": [
+    "AI Engineer",
+    "GenAI Engineer",
+    "Agentic AI Developer",
+    "LLM Engineer",
+    "Applied AI Engineer"
+  ],
+  "recency_hours": 24,
+  "tracker_sheet_name": "AI_GenAI_Job_Tracker_2026_Updated",
+  "tracker_worksheet_name": "",
+  "allowed_languages": [
+    "English"
+  ],
+  "remote_eligible": true,
+  "matched_resume_ref": "Pitani_Durga_Prasad_AI_Engineer_Resume",
+  "min_fit_band_to_log": "Medium",
+  "authorized_sources": [
+    {
+      "name": "firecrawl-ai-genai-portals",
+      "kind": "firecrawl",
+      "query": "(\"AI Engineer\" OR \"GenAI Engineer\" OR \"Agentic AI\" OR \"RAG\") (\"FastAPI\" OR \"LangGraph\" OR \"Python\")",
+      "enabled": true,
+      "limit": 15
+    },
+    {
+      "name": "firecrawl-company-careers",
+      "kind": "career_page",
+      "query": "site:jobs.lever.co OR site:boards.greenhouse.io (\"AI Engineer\" OR \"GenAI\" OR \"LLM\")",
+      "enabled": true,
+      "limit": 15
+    },
+    {
+      "name": "firecrawl-linkedin-jobs",
+      "kind": "linkedin_jobs",
+      "query": "site:linkedin.com/jobs/view (\"AI Engineer\" OR \"GenAI Engineer\" OR \"LangGraph\" OR \"RAG\")",
+      "enabled": true,
+      "limit": 15
+    },
+    {
+      "name": "firecrawl-public-social-hiring",
+      "kind": "social_feed",
+      "query": "(\"hiring\" AND (\"AI Engineer\" OR \"GenAI\" OR \"Multi-Agent\" OR \"RAG\")) (site:x.com OR site:news.ycombinator.com)",
+      "enabled": true,
+      "limit": 10
+    }
+  ]
+}
